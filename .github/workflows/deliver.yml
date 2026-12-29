@@ -1,0 +1,29 @@
+name: deliver
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  deliver:
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/cxcxc-web:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: build
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t "$IMAGE" .
+      - name: install-trivy
+        run: ./tools/install-trivy.sh
+      - name: trivy-scan
+        run: |
+          trivy image \
+            --scanners vuln \
+            --severity CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            "$IMAGE"
+      - name: push-image
+        run: |
+          echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+          docker push "$IMAGE"
